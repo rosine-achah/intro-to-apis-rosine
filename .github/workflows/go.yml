@@ -9,42 +9,68 @@ on:
       - main
 
 jobs:
-  build:
-    name: Build, Test & Lint
+  # ------------------------------
+  # Job 1: Vulnerability Scan
+  # ------------------------------
+  govulncheck_job:
     runs-on: ubuntu-latest
-
+    name: Run govulncheck
     steps:
-      # 1️ Checkout the repository
-      - name: Checkout code
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v3
 
-      # 2️ Set up Go
-      - name: Set up Go
-        uses: actions/setup-go@v4
+      - id: govulncheck
+        uses: golang/govulncheck-action@v1
         with:
-          go-version: 1.21   # match your project Go version
+          go-version-input: 1.20.6
+          go-package: ./...
 
-      # 3️Install dependencies
+  # ------------------------------
+  # Job 2: Lint
+  # ------------------------------
+  golangci:
+    name: lint
+    runs-on: ubuntu-latest
+    needs: govulncheck_job
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.6
+
+  # ------------------------------
+  # Job 3: Tests
+  # ------------------------------
+  test:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+    needs: golangci
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-go@v4
+        with:
+          go-version: stable
       - name: Install dependencies
         run: go mod download
-
-      # 4️ Run golangci-lint
-      - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v6
-        with:
-          version: v1.63.0        # latest stable version
-          install-mode: binary
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          verify: true
-          only-new-issues: false
-          skip-cache: false
-          problem-matchers: false
-          cache-invalidation-interval: 7
-
-      # 5️Run tests
-      - name: Run unit tests
+      - name: Run tests
         run: go test ./... -v
 
-      # 6️⃣ Build binary
-      - name: Build Go binary
-        run: go build -o myapp ./...
+  # ------------------------------
+  # Job 4: Build
+  # ------------------------------
+  build:
+    name: Build Go Binary
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-go@v4
+        with:
+          go-version: stable
+      - name: Install dependencies
+        run: go mod download
+      - name: Build binary
+        run: go build -o ./bin/api ./...
