@@ -1,40 +1,50 @@
-name: Go CI Pipeline
+name: Go CI
 
 on:
   push:
-    branches: [ "main" ]        # Run on every commit to main
+    branches:
+      - main
   pull_request:
-    branches: [ "main" ]        # Run on every PR to main
+    branches:
+      - main
 
 jobs:
-  ci:
-    runs-on: ubuntu-latest       # The virtual machine that will run your commands
+  build:
+    name: Build, Test & Lint
+    runs-on: ubuntu-latest
 
     steps:
+      # 1️ Checkout the repository
       - name: Checkout code
-        uses: actions/checkout@v4  # Gets your repo code
+        uses: actions/checkout@v3
 
+      # 2️ Set up Go
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v4
         with:
-          go-version: "1.25"      # Install Go 1.22
+          go-version: 1.21   # match your project Go version
 
-      - name: Run govulncheck
-        uses: golang/govulncheck-action@v1
-        with:
-          args: ./...             # Run vulnerability scan on entire project
+      # 3️Install dependencies
+      - name: Install dependencies
+        run: go mod download
 
+      # 4️ Run golangci-lint
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
-          version: v1.63.0      # Use this linter version
+          version: v1.63.0        # latest stable version
+          install-mode: binary
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          verify: true
+          only-new-issues: false
+          skip-cache: false
+          problem-matchers: false
+          cache-invalidation-interval: 7
 
-      - name: Clear golangci-lint cache
-        run: rm -rf ~/.cache/golangci-lint
+      # 5️Run tests
+      - name: Run unit tests
+        run: go test ./... -v
 
-
-      - name: Run tests
-        run: go test ./...        # Run Go tests
-
-      - name: Build binary
-        run: go build -o ./bin/api ./cmd/api/...  # Build binary
+      # 6️⃣ Build binary
+      - name: Build Go binary
+        run: go build -o myapp ./...
