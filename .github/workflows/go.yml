@@ -27,7 +27,11 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
-          version: v2.1.2      # Use this linter version
+          version: v1.63.0      # Use this linter version
+
+      - name: Clear golangci-lint cache
+        run: rm -rf ~/.cache/golangci-lint
+
 
       - name: Run tests
         run: go test ./...        # Run Go tests
